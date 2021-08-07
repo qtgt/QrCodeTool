@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二维码小工具</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px 14px 40px;
+            background: #fff;
+            color: #222;
+            font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .wrap { max-width: 620px; margin: 0 auto; }
+
+        h1 {
+            margin: 0 0 4px;
+            font-size: 21px;
+            font-weight: bold;
+        }
+
+        .note {
+            margin: 0 0 12px;
+            color: #666;
+            font-size: 13px;
+        }
+
+        .tabs {
+            margin-bottom: 0;
+            font-size: 0;
+        }
+
+        .tab {
+            display: inline-block;
+            width: 50%;
+            margin: 0;
+            padding: 7px 0;
+            border: 1px solid #888;
+            border-bottom: none;
+            border-radius: 0;
+            background: #f0f0f0;
+            color: #222;
+            font-family: inherit;
+            font-size: 14px;
+            text-align: center;
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+
+        .tab + .tab { border-left: none; }
+
+        .tab.active {
+            background: #2f6fb0;
+            border-color: #285e94;
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .box {
+            border: 1px solid #bbb;
+            background: #fafafa;
+            padding: 12px;
+        }
+
+        textarea {
+            display: block;
+            width: 100%;
+            height: 100px;
+            border: 1px solid #999;
+            padding: 5px 6px;
+            font-family: inherit;
+            font-size: 14px;
+            line-height: 22px;
+            color: #222;
+            background: #fff;
+            resize: vertical;
+            outline: none;
+            box-sizing: border-box;
+        }
+
+        textarea:focus { border-color: #333; }
+
+        .row {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #444;
+        }
+
+        .row label { margin-right: 12px; white-space: nowrap; }
+
+        select {
+            font-family: inherit;
+            font-size: 13px;
+            padding: 3px 4px;
+            border: 1px solid #999;
+            border-radius: 0;
+            background: #fff;
+            color: #222;
+            outline: none;
+        }
+
+        button {
+            font-family: inherit;
+            font-size: 13px;
+            padding: 5px 14px;
+            margin-right: 4px;
+            border: 1px solid #888;
+            border-radius: 2px;
+            background: #f0f0f0;
+            color: #222;
+            cursor: pointer;
+        }
+
+        button:hover { background: #e2e2e2; }
+        button:active { background: #d5d5d5; }
+
+        button.main {
+            background: #2f6fb0;
+            border-color: #285e94;
+            color: #fff;
+            font-weight: bold;
+            padding: 5px 22px;
+        }
+
+        button.main:hover { background: #28619b; }
+
+        button:disabled {
+            color: #999;
+            background: #eee;
+            border-color: #bbb;
+            cursor: not-allowed;
+        }
+
+        .tip {
+            margin-top: 10px;
+            min-height: 20px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .tip.ok { color: #1a7f37; }
+        .tip.err { color: #b00000; }
+
+        .preview {
+            margin-top: 12px;
+            text-align: center;
+        }
+
+        canvas.preview-img {
+            display: inline-block;
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #999;
+            background: #fff;
+        }
+
+        .drop-zone {
+            border: 2px dashed #aaa;
+            background: #fff;
+            padding: 18px 12px;
+            text-align: center;
+            color: #666;
+            font-size: 13px;
+            line-height: 24px;
+        }
+
+        .drop-zone.over {
+            border-color: #2f6fb0;
+            background: #f0f6fc;
+            color: #285e94;
+        }
+
+        .file-btn {
+            display: inline-block;
+            margin-bottom: 4px;
+            padding: 4px 14px;
+            border: 1px solid #888;
+            border-radius: 2px;
+            background: #f0f0f0;
+            color: #222;
+            font-size: 13px;
+            line-height: 22px;
+            cursor: pointer;
+        }
+
+        .file-btn:hover { background: #e2e2e2; }
+
+        .result-area { margin-top: 12px; }
+
+        .result-area textarea {
+            height: 88px;
+            background: #f7f7f7;
+        }
+
+        .result-btns {
+            margin-top: 8px;
+        }
+
+        .link-out {
+            font-size: 13px;
+            color: #1c5fa8;
+            margin-left: 6px;
+        }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 480px) {
+            .row label { display: block; margin-bottom: 6px; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>二维码小工具</h1>
+    <p class="note">生成和识别二维码都在这一个页面里。图片不上传，全在本地处理。</p>
+
+    <div class="tabs">
+        <button id="tab-make" class="tab active" onclick="switchTab('make')">生成二维码</button>
+        <button id="tab-read" class="tab" onclick="switchTab('read')">识别二维码</button>
+    </div>
+
+    <!-- 生成 -->
+    <div id="panel-make" class="box">
+        <textarea id="qr-text" spellcheck="false" placeholder="写文字或者网址都行，中文也可以。比如 https://github.com/qtgt"></textarea>
+        <div class="row">
+            <label>纠错等级
+                <select id="ec">
+                    <option value="L">L（7%）</option>
+                    <option value="M" selected>M（15%）</option>
+                    <option value="Q">Q（25%）</option>
+                    <option value="H">H（30%）</option>
+                </select>
+            </label>
+            <label>每格像素
+                <select id="scale">
+                    <option value="4">4</option>
+                    <option value="6">6</option>
+                    <option value="8" selected>8</option>
+                    <option value="10">10</option>
+                </select>
+            </label>
+            <button id="make-btn" class="main">生成</button>
+            <button id="download-btn" disabled>下载 PNG</button>
+        </div>
+        <div id="make-tip" class="tip">输入内容以后点“生成”。纠错等级越高，二维码越密，但被挡住一点也能认出来。</div>
+        <div class="preview">
+            <canvas id="qr-canvas" class="preview-img hidden"></canvas>
+        </div>
+    </div>
+
+    <!-- 识别 -->
+    <div id="panel-read" class="box hidden">
+        <div id="drop-zone" class="drop-zone">
+            <label class="file-btn" for="qr-file">选择图片</label>
+            <input type="file" id="qr-file" accept="image/*" style="display:none">
+            <div>把二维码图片拖到这里，或者截图后直接按 Ctrl+V 粘贴</div>
+        </div>
+        <div id="read-tip" class="tip">支持 PNG、JPG 这些常见图片。太模糊或者二维码只占一点点的小图可能认不出来。</div>
+        <div class="preview">
+            <canvas id="preview-canvas" class="preview-img hidden"></canvas>
+        </div>
+        <div class="result-area">
+            <textarea id="read-result" spellcheck="false" readonly placeholder="识别结果会显示在这里"></textarea>
+            <div class="result-btns">
+                <button id="copy-btn">复制结果</button>
+                <a id="open-link" class="link-out hidden" target="_blank" rel="noopener">打开这个链接</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 生成用 qrcode-generator 1.4.4，识别用 jsQR 1.3.1，都是以前就有的库，从 CDN 引的 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://unpkg.com/jsqr@1.3.1/dist/jsQR.js"></script>
+<script>
+    // qrcode-generator 默认按单字节处理，中文要切到 UTF-8 不然会乱码
+    if (window.qrcode && qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs["UTF-8"]) {
+        qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+    }
+
+    var currentTab = "make";
+
+    var qrCanvas = document.getElementById("qr-canvas");
+    var qrCtx = qrCanvas.getContext("2d");
+    var hasQr = false;
+
+    var previewCanvas = document.getElementById("preview-canvas");
+    var resultEl = document.getElementById("read-result");
+    var openLinkEl = document.getElementById("open-link");
+
+    function switchTab(name) {
+        currentTab = name;
+        document.getElementById("tab-make").className = name === "make" ? "tab active" : "tab";
+        document.getElementById("tab-read").className = name === "read" ? "tab active" : "tab";
+        document.getElementById("panel-make").className = name === "make" ? "box" : "box hidden";
+        document.getElementById("panel-read").className = name === "read" ? "box" : "box hidden";
+    }
+
+    function setTip(id, text, type) {
+        var el = document.getElementById(id);
+        el.innerText = text;
+        el.className = type ? "tip " + type : "tip";
+    }
+
+    // ---------- 生成 ----------
+
+    function makeQr() {
+        var text = document.getElementById("qr-text").value;
+        if (!text) {
+            setTip("make-tip", "先写点内容再生成。", "err");
+            return;
+        }
+
+        var ec = document.getElementById("ec").value;
+        var scale = parseInt(document.getElementById("scale").value, 10);
+        var qr;
+
+        try {
+            // 第一个参数传 0 就是让库自己按内容长度选版本
+            qr = qrcode(0, ec);
+            qr.addData(text);
+            qr.make();
+        } catch (err) {
+            setTip("make-tip", "内容太长了，这个纠错等级装不下。少写一点，或者把纠错等级调低一档试试。", "err");
+            return;
+        }
+
+        var count = qr.getModuleCount();
+        var quiet = 4; // 四周留 4 格白边，不留的话有些扫码软件认不出来
+        var size = (count + quiet * 2) * scale;
+
+        qrCanvas.width = size;
+        qrCanvas.height = size;
+        qrCtx.fillStyle = "#ffffff";
+        qrCtx.fillRect(0, 0, size, size);
+        qrCtx.fillStyle = "#000000";
+
+        for (var r = 0; r < count; r++) {
+            for (var c = 0; c < count; c++) {
+                if (qr.isDark(r, c)) {
+                    qrCtx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+                }
+            }
+        }
+
+        qrCanvas.className = "preview-img";
+        hasQr = true;
+        document.getElementById("download-btn").disabled = false;
+        setTip("make-tip", "生成好了：" + count + "×" + count + " 格，图片 " + size + "×" + size + " 像素。可以右键图片另存为，或者点“下载 PNG”。", "ok");
+    }
+
+    function downloadQr() {
+        if (!hasQr) return;
+        var a = document.createElement("a");
+        a.download = "qrcode-" + new Date().getTime() + ".png";
+        a.href = qrCanvas.toDataURL("image/png");
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    // ---------- 识别 ----------
+
+    function decodeFile(file) {
+        if (!file) return;
+        if (file.type && file.type.indexOf("image/") !== 0) {
+            setTip("read-tip", "这个文件看着不是图片，换一张试试。", "err");
+            return;
+        }
+
+        setTip("read-tip", "正在读图片……", "");
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+            var img = new Image();
+            img.onload = function () { tryDecode(img); };
+            img.onerror = function () {
+                setTip("read-tip", "这张图打不开，可能是格式不支持，换一张试试。", "err");
+            };
+            img.src = ev.target.result;
+        };
+        reader.onerror = function () {
+            setTip("read-tip", "读取文件失败了，再选一次试试。", "err");
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function tryDecode(img) {
+        var base = Math.max(img.naturalWidth, img.naturalHeight);
+        // jsQR 在特别大的图上算得很慢，所以先按 1200 试，不行再缩到 800、480 试
+        var caps = [1200, 800, 480];
+        var targets = [];
+        for (var i = 0; i < caps.length; i++) {
+            var t = Math.min(base, caps[i]);
+            if (targets.indexOf(t) === -1) targets.push(t);
+        }
+
+        for (var j = 0; j < targets.length; j++) {
+            var target = targets[j];
+            var k = target / base;
+            var cw = Math.max(1, Math.round(img.naturalWidth * k));
+            var ch = Math.max(1, Math.round(img.naturalHeight * k));
+
+            var c = document.createElement("canvas");
+            c.width = cw;
+            c.height = ch;
+            var x = c.getContext("2d");
+            // 透明底的 PNG 先铺一层白，不然透明的地方会被当成黑色
+            x.fillStyle = "#ffffff";
+            x.fillRect(0, 0, cw, ch);
+            x.drawImage(img, 0, 0, cw, ch);
+
+            var imgData = x.getImageData(0, 0, cw, ch);
+            var code = jsQR(imgData.data, cw, ch);
+            if (code && code.data) {
+                showDecoded(code, c);
+                return;
+            }
+        }
+
+        previewCanvas.className = "preview-img hidden";
+        resultEl.value = "";
+        openLinkEl.className = "link-out hidden";
+        setTip("read-tip", "没认出二维码。可以试试把周围多余的空白裁掉、把图片弄大一点，或者换一张清楚点的图。", "err");
+    }
+
+    function showDecoded(code, sourceCanvas) {
+        resultEl.value = code.data;
+        setTip("read-tip", "识别成功。", "ok");
+
+        // 把识别到的位置画在预览图上，一眼能看出它读的是哪一块
+        var maxW = 320;
+        var scale = Math.min(1, maxW / sourceCanvas.width);
+        previewCanvas.width = Math.round(sourceCanvas.width * scale);
+        previewCanvas.height = Math.round(sourceCanvas.height * scale);
+        var pctx = previewCanvas.getContext("2d");
+        pctx.drawImage(sourceCanvas, 0, 0, previewCanvas.width, previewCanvas.height);
+
+        var loc = code.location;
+        if (loc) {
+            pctx.beginPath();
+            pctx.moveTo(loc.topLeftCorner.x * scale, loc.topLeftCorner.y * scale);
+            pctx.lineTo(loc.topRightCorner.x * scale, loc.topRightCorner.y * scale);
+            pctx.lineTo(loc.bottomRightCorner.x * scale, loc.bottomRightCorner.y * scale);
+            pctx.lineTo(loc.bottomLeftCorner.x * scale, loc.bottomLeftCorner.y * scale);
+            pctx.closePath();
+            pctx.lineWidth = 3;
+            pctx.strokeStyle = "#1a7f37";
+            pctx.stroke();
+        }
+        previewCanvas.className = "preview-img";
+
+        if (/^https?:\/\/\S+$/i.test(code.data)) {
+            openLinkEl.href = code.data;
+            openLinkEl.className = "link-out";
+        } else {
+            openLinkEl.className = "link-out hidden";
+        }
+    }
+
+    function copyResult() {
+        var text = resultEl.value;
+        if (!text) {
+            setTip("read-tip", "还没有识别结果，先选一张二维码图片。", "err");
+            return;
+        }
+
+        // 老浏览器或者 http 页面没有 clipboard，就退回用 execCommand
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+                setTip("read-tip", "复制好了。", "ok");
+            }, fallbackCopy);
+        } else {
+            fallbackCopy();
+        }
+    }
+
+    function fallbackCopy() {
+        var ok = false;
+        resultEl.focus();
+        resultEl.select();
+        try {
+            ok = document.execCommand("copy");
+        } catch (err) {}
+        setTip("read-tip", ok ? "复制好了。" : "复制失败了，手动选中复制一下吧。", ok ? "ok" : "err");
+    }
+
+    // ---------- 事件绑定 ----------
+
+    document.getElementById("make-btn").addEventListener("click", makeQr);
+    document.getElementById("download-btn").addEventListener("click", downloadQr);
+
+    // 在输入框里按 Ctrl+Enter 也直接生成
+    document.getElementById("qr-text").addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+            makeQr();
+        }
+    });
+
+    document.getElementById("qr-file").addEventListener("change", function () {
+        var file = this.files && this.files[0];
+        decodeFile(file);
+        this.value = ""; // 清掉，不然连着选同一张图不会触发 change
+    });
+
+    var dropZone = document.getElementById("drop-zone");
+    dropZone.addEventListener("dragover", function (e) {
+        e.preventDefault();
+        dropZone.className = "drop-zone over";
+    });
+    dropZone.addEventListener("dragleave", function () {
+        dropZone.className = "drop-zone";
+    });
+    dropZone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        dropZone.className = "drop-zone";
+        var file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) decodeFile(file);
+    });
+
+    document.addEventListener("paste", function (e) {
+        if (currentTab !== "read") return;
+        var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
+        if (tag === "textarea" || tag === "input") return;
+        var files = e.clipboardData && e.clipboardData.files;
+        if (files && files.length > 0) {
+            decodeFile(files[0]);
+        }
+    });
+
+    document.getElementById("copy-btn").addEventListener("click", copyResult);
+</script>
+</body>
+</html>
