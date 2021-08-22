@@ -36,7 +36,7 @@
 
         .tab {
             display: inline-block;
-            width: 50%;
+            width: 33.33%;
             margin: 0;
             padding: 7px 0;
             border: 1px solid #888;
@@ -208,6 +208,18 @@
 
         .hidden { display: none !important; }
 
+        .cam-wrap { text-align: center; }
+
+        #cam-video {
+            display: none;
+            width: 100%;
+            max-width: 420px;
+            border: 1px solid #999;
+            background: #000;
+        }
+
+        #cam-video.on { display: inline-block; }
+
         @media (max-width: 480px) {
             .row label { display: block; margin-bottom: 6px; }
         }
@@ -220,7 +232,8 @@
 
     <div class="tabs">
         <button id="tab-make" class="tab active" onclick="switchTab('make')">生成二维码</button>
-        <button id="tab-read" class="tab" onclick="switchTab('read')">识别二维码</button>
+        <button id="tab-read" class="tab" onclick="switchTab('read')">识别图片</button>
+        <button id="tab-cam" class="tab" onclick="switchTab('cam')">摄像头扫码</button>
     </div>
 
     <!-- 生成 -->
@@ -271,6 +284,19 @@
             </div>
         </div>
     </div>
+
+    <!-- 摄像头 -->
+    <div id="panel-cam" class="box hidden">
+        <div class="cam-wrap">
+            <video id="cam-video" playsinline muted></video>
+        </div>
+        <canvas id="cam-canvas" style="display:none"></canvas>
+        <div class="row">
+            <button id="cam-start-btn" class="main">打开摄像头</button>
+            <button id="cam-stop-btn" disabled>关闭摄像头</button>
+        </div>
+        <div id="cam-tip" class="tip">要先允许浏览器用摄像头。认出二维码以后会自动关掉摄像头，跳到“识别图片”那页显示结果。</div>
+    </div>
 </div>
 
 <!-- 生成用 qrcode-generator 1.4.4，识别用 jsQR 1.3.1，都是以前就有的库，从 CDN 引的 -->
@@ -292,12 +318,22 @@
     var resultEl = document.getElementById("read-result");
     var openLinkEl = document.getElementById("open-link");
 
+    var camVideo = document.getElementById("cam-video");
+    var camCanvas = document.getElementById("cam-canvas");
+    var camStartBtn = document.getElementById("cam-start-btn");
+    var camStopBtn = document.getElementById("cam-stop-btn");
+    var camStream = null;
+    var camTimer = null;
+
     function switchTab(name) {
+        if (name !== "cam") stopCamera();
         currentTab = name;
-        document.getElementById("tab-make").className = name === "make" ? "tab active" : "tab";
-        document.getElementById("tab-read").className = name === "read" ? "tab active" : "tab";
-        document.getElementById("panel-make").className = name === "make" ? "box" : "box hidden";
-        document.getElementById("panel-read").className = name === "read" ? "box" : "box hidden";
+        var names = ["make", "read", "cam"];
+        for (var i = 0; i < names.length; i++) {
+            var n = names[i];
+            document.getElementById("tab-" + n).className = n === name ? "tab active" : "tab";
+            document.getElementById("panel-" + n).className = n === name ? "box" : "box hidden";
+        }
     }
 
     function setTip(id, text, type) {
@@ -488,10 +524,92 @@
         setTip("read-tip", ok ? "复制好了。" : "复制失败了，手动选中复制一下吧。", ok ? "ok" : "err");
     }
 
+    // ---------- 摄像头 ----------
+
+    function stopCamera() {
+        if (camTimer) {
+            clearInterval(camTimer);
+            camTimer = null;
+        }
+        if (camStream) {
+            var tracks = camStream.getTracks ? camStream.getTracks() : [];
+            for (var i = 0; i < tracks.length; i++) tracks[i].stop();
+            camStream = null;
+        }
+        try { camVideo.srcObject = null; } catch (err) {}
+        camVideo.className = "";
+        camStartBtn.disabled = false;
+        camStopBtn.disabled = true;
+    }
+
+    function startCamera() {
+        if (camStream) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setTip("cam-tip", "这个浏览器调不了摄像头，或者页面不是 https / localhost 打开的。先用“识别图片”那页选图吧。", "err");
+            return;
+        }
+
+        setTip("cam-tip", "正在打开摄像头，浏览器弹权限提示的话点允许……", "");
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+            .then(function (stream) {
+                camStream = stream;
+                camVideo.srcObject = stream;
+                camVideo.className = "on";
+                // 有的浏览器设了 srcObject 以后还要手动 play 一下
+                var p = camVideo.play();
+                if (p && p.catch) p.catch(function () {});
+                camStartBtn.disabled = true;
+                camStopBtn.disabled = false;
+                setTip("cam-tip", "摄像头开了。把二维码放到画面中间，离远一点别贴太近，认出来会自动关掉摄像头。", "ok");
+                camTimer = setInterval(scanFrame, 250);
+            })
+            .catch(function (err) {
+                var name = err && err.name ? err.name : "";
+                var msg = "摄像头没打开。";
+                if (name === "NotAllowedError" || name === "SecurityError") {
+                    msg += "权限被拒绝了，点地址栏左边的小锁重新允许一下；另外直接双击本地文件打开的页面，有的浏览器不让用摄像头。";
+                } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+                    msg += "没找到摄像头设备。";
+                } else if (name === "NotReadableError") {
+                    msg += "摄像头好像被别的程序占着。";
+                } else {
+                    msg += (err && err.message ? err.message : "未知错误");
+                }
+                setTip("cam-tip", msg, "err");
+            });
+    }
+
+    function scanFrame() {
+        if (!camStream || !camVideo.videoWidth) return;
+
+        var vw = camVideo.videoWidth;
+        var vh = camVideo.videoHeight;
+        // 只取画面中间那块正方形，边长最多 640，够认了也算得快
+        var side = Math.min(vw, vh, 640);
+        var sx = Math.round((vw - side) / 2);
+        var sy = Math.round((vh - side) / 2);
+
+        camCanvas.width = side;
+        camCanvas.height = side;
+        var cctx = camCanvas.getContext("2d");
+        cctx.drawImage(camVideo, sx, sy, side, side, 0, 0, side, side);
+
+        var imgData = cctx.getImageData(0, 0, side, side);
+        var code = jsQR(imgData.data, side, side);
+        if (code && code.data) {
+            stopCamera();
+            switchTab("read");
+            showDecoded(code, camCanvas);
+            setTip("read-tip", "从摄像头里认出来的。", "ok");
+        }
+    }
+
     // ---------- 事件绑定 ----------
 
     document.getElementById("make-btn").addEventListener("click", makeQr);
     document.getElementById("download-btn").addEventListener("click", downloadQr);
+    camStartBtn.addEventListener("click", startCamera);
+    camStopBtn.addEventListener("click", stopCamera);
 
     // 在输入框里按 Ctrl+Enter 也直接生成
     document.getElementById("qr-text").addEventListener("keydown", function (e) {
